@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jaldhara Industries - Inward & Outward v15</title>
+  <style>
+    :root { --bg:#f3f5f8; --card:#fff; --ink:#0f172a; --muted:#64748b; --accent:#0f766e; --line:#e2e8f0; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--ink); }
+    header { background:var(--accent); color:#fff; padding:12px 16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+    header h1 { margin:0; font-size:17px; }
+    .wrap { max-width:1100px; margin:14px auto; padding:0 12px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+    label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+    input, select, button { width:100%; padding:9px 10px; border:1px solid var(--line); border-radius:7px; font-size:14px; }
+    button { cursor:pointer; background:var(--accent); color:#fff; border:none; font-weight:600; }
+    button.sec { background:#334155; }
+    button.danger { background:#b91c1c; }
+    button.ok { background:#15803d; }
+    .btns { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .btns button { width:auto; padding:8px 13px; }
+    .tabs { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+    .tabs button { width:auto; background:#e2e8f0; color:#0f172a; }
+    .tabs button.active { background:var(--accent); color:#fff; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { border-bottom:1px solid var(--line); padding:8px; text-align:left; }
+    th { background:#f8fafc; }
+    .pill { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; }
+    .in { background:#dcfce7; color:#166534; }
+    .out { background:#dbeafe; color:#1e40af; }
+    .pend { background:#fef3c7; color:#92400e; }
+    .done { background:#e2e8f0; color:#334155; }
+    @page { size:A4 portrait; margin:8mm; }
+    @media print {
+      header, .no-print { display:none !important; }
+      body { background:#fff; }
+      .card { border:none; padding:0; }
+      .print-quarter { width:105mm; min-height:148mm; border:1px solid #000; padding:8mm; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Jaldhara Industries — Inward / Outward v15</h1>
+    <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="sec" onclick="exportJSON()">Backup JSON</button>
+      <button class="sec" onclick="document.getElementById('restoreInput').click()">Restore</button>
+      <input id="restoreInput" type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
+      <button class="sec" onclick="printQuarter()">Print Quarter-A4</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="tabs no-print">
+      <button id="tabIn" class="active" onclick="setType('IN')">Inward Entry</button>
+      <button id="tabOut" onclick="setType('OUT')">Outward Entry</button>
+      <button id="tabPend" onclick="filterPending()">Pending Challans</button>
+    </div>
+
+    <div class="card no-print">
+      <div class="grid">
+        <div>
+          <label>Challan No</label>
+          <input id="challan" placeholder="e.g. JI-205" />
+        </div>
+        <div>
+          <label>Party Name</label>
+          <input id="party" list="partyList" placeholder="Type party name" />
+          <datalist id="partyList"></datalist>
+        </div>
+        <div>
+          <label>Product / Material</label>
+          <input id="product" list="productList" placeholder="e.g. Brass / SS 304L" />
+          <datalist id="productList"></datalist>
+        </div>
+        <div>
+          <label>Gross Wt (kg)</label>
+          <input id="gross" type="number" step="0.001" oninput="calcNet()" />
+        </div>
+        <div>
+          <label>Bags / Nos</label>
+          <input id="bags" type="number" step="1" oninput="calcNet()" />
+        </div>
+        <div>
+          <label>Tare Wt / Bag (kg)</label>
+          <input id="tareUnit" type="number" step="0.001" oninput="calcNet()" />
+        </div>
+        <div>
+          <label>Total Tare (kg)</label>
+          <input id="tareTotal" type="number" step="0.001" readonly />
+        </div>
+        <div>
+          <label>Net Wt (kg)</label>
+          <input id="net" type="number" step="0.001" readonly />
+        </div>
+      </div>
+      <div class="btns">
+        <button onclick="saveEntry()">Save Entry</button>
+        <button class="sec" onclick="clearForm()">Clear</button>
+      </div>
+    </div>
+
+    <div class="card" id="printableArea">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <strong id="listTitle">Records</strong>
+        <input id="search" class="no-print" style="max-width:260px;" placeholder="Search party / challan / item" oninput="render()" />
+      </div>
+      <div style="overflow:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Type</th><th>Challan</th><th>Party</th><th>Product</th>
+              <th>Gross</th><th>Tare</th><th>Net</th><th>Status</th><th class="no-print">Action</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "ji_in_out_v15_records";
+    let records = [];
+    try {
+      records = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      if (!Array.isArray(records)) records = [];
+    } catch (e) {
+      records = [];
+    }
+    let currentType = "IN";
+    let onlyPending = false;
+
+    function setType(type) {
+      currentType = type;
+      onlyPending = false;
+      document.getElementById("tabIn").classList.toggle("active", type === "IN");
+      document.getElementById("tabOut").classList.toggle("active", type === "OUT");
+      document.getElementById("tabPend").classList.remove("active");
+      document.getElementById("listTitle").textContent = type === "IN" ? "Inward & All Records" : "Outward & All Records";
+      render();
+    }
+
+    function filterPending() {
+      onlyPending = !onlyPending;
+      document.getElementById("tabPend").classList.toggle("active", onlyPending);
+      document.getElementById("listTitle").textContent = onlyPending ? "Pending Challans" : "Records";
+      render();
+    }
+
+    function calcNet() {
+      const gross = parseFloat(document.getElementById("gross").value);
+      const bags = parseFloat(document.getElementById("bags").value);
+      const tareUnit = parseFloat(document.getElementById("tareUnit").value);
+      const tareTotal = (isNaN(bags) ? 0 : bags) * (isNaN(tareUnit) ? 0 : tareUnit);
+      document.getElementById("tareTotal").value = (bags || tareUnit) ? tareTotal.toFixed(3) : "";
+      document.getElementById("net").value = isNaN(gross) ? "" : (gross - tareTotal).toFixed(3);
+    }
+
+    function saveEntry() {
+      const challan = document.getElementById("challan").value.trim();
+      const party = document.getElementById("party").value.trim();
+      const product = document.getElementById("product").value.trim();
+      const gross = parseFloat(document.getElementById("gross").value);
+      const tareTotal = parseFloat(document.getElementById("tareTotal").value) || 0;
+      if (!party || !product || isNaN(gross)) {
+        alert("Please enter Party, Product, and Gross Weight.");
+        return;
+      }
+      records.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString("en-GB"),
